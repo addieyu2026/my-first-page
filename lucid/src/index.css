@@ -20,7 +20,20 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 input, select, textarea { font-family: inherit; color: #1f2937; scroll-margin-bottom: 180px; }
 input:focus, select:focus, textarea:focus { outline: 2px solid #bcd0f7; outline-offset: 1px; }
 
-/* 手机端：输入框字号 ≥16px，iOS 聚焦不再放大页面（D12 的结论，保留） */
+/* 下拉框：去掉原生箭头，改为自定义箭头并离右边留出间距（所有页面统一生效） */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 32px !important;
+  font-size: 15px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236b7280' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 12px center !important;
+  background-size: 10px 6px !important;
+}
+select.sel-compact { padding-left: 6px !important; padding-right: 24px !important; }
+
+/* 手机端：输入框字号 ≥16px，iOS 聚焦不再放大页面（D12 的结论，保留）；date 选择器与 select 用 15px 与正文一致、不抢镜 */
 @media (max-width: 480px) {
-  input, select, textarea { font-size: 16px !important; }
+  input:not([type="date"]), textarea { font-size: 16px !important; }
 }
