@@ -18,6 +18,10 @@ function catOf(cats,id){ return cats.find(c=>c.id===id) }
 function catName(cats,id){ const c=catOf(cats,id); return c?c.name:'未分类' }
 function catColor(cats,id){ const c=catOf(cats,id); return c?c.color:'#94a3b8' }
 function subNames(cat){ return (cat?cat.subs:[]).filter(s=>s.enabled).map(s=>s.name) }
+function firstEnabled(cats){ return cats.find(c=>c.enabled)||cats[0]||null }
+function firstSub(cat){ return subNames(cat)[0]||'' }
+function withCurrent(list, cur){ return cur&&!list.includes(cur)?[...list,cur]:list }
+function catChoices(cats, cur){ return cats.filter(c=>c.enabled||c.id===cur) }
 
 // ===== 2. 日期工具 =====
 function pad(n){ return String(n).padStart(2,'0') }
@@ -116,8 +120,9 @@ function Overview({ notes, schedules, projects, schCats, noteCats, addNote, addS
   // 快速记:先写内容,点记下弹窗;支持记笔记/记日程两个放大标签
   const [quick,setQuick]=useState(''),[confirm,setConfirm]=useState('')
   const [qType,setQType]=useState('note')  // note | sch
-  const [qCat,setQCat]=useState('idea'),[qSub,setQSub]=useState('赚钱'),[qDate,setQDate]=useState(TODAY)
-  function pickQType(t){ setQType(t); const cs=t==='note'?noteCats:schCats; setQCat(cs[0]?cs[0].id:''); setQSub(cs[0]?subNames(cs[0])[0]||'':'') }
+  const qInit=firstEnabled(noteCats)
+  const [qCat,setQCat]=useState(qInit?qInit.id:''),[qSub,setQSub]=useState(firstSub(qInit)),[qDate,setQDate]=useState(TODAY)
+  function pickQType(t){ setQType(t); const cs=t==='note'?noteCats:schCats; const c=firstEnabled(cs); setQCat(c?c.id:''); setQSub(firstSub(c)) }
   function pickQCat(id){ const cs=qType==='note'?noteCats:schCats; setQCat(id); setQSub(subNames(catOf(cs,id))[0]||'') }
   function openConfirm(){ if(!quick.trim())return; setConfirm(quick.trim()); setQuick('') }
   function confirmAdd(){
@@ -166,8 +171,8 @@ function Overview({ notes, schedules, projects, schCats, noteCats, addNote, addS
             <button onClick={()=>pickQType('sch')} style={qType==='sch'?S.bigTabOn:S.bigTab}>📅 记日程</button>
           </div>
           <div style={{display:'flex', gap:8, marginBottom:12}}>
-            <select value={qCat} onChange={e=>pickQCat(e.target.value)} style={{...S.sel, flex:1}}>{(qType==='note'?noteCats:schCats).filter(c=>c.enabled).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
-            <select value={qSub} onChange={e=>setQSub(e.target.value)} style={{...S.sel, flex:1}}>{subNames(catOf(qType==='note'?noteCats:schCats,qCat)).map(x=><option key={x} value={x}>{x}</option>)}</select>
+            <select value={qCat} onChange={e=>pickQCat(e.target.value)} style={{...S.sel, flex:1}}>{catChoices(qType==='note'?noteCats:schCats,qCat).filter(c=>c.enabled).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            <select value={qSub} onChange={e=>setQSub(e.target.value)} style={{...S.sel, flex:1}}>{withCurrent(subNames(catOf(qType==='note'?noteCats:schCats,qCat)),qSub).map(x=><option key={x} value={x}>{x}</option>)}</select>
           </div>
           {qType==='sch'&&<div style={{marginBottom:12}}><span style={{fontSize:12, color:'#888'}}>日期</span><input type="date" value={qDate} onChange={e=>setQDate(e.target.value)} style={{...S.input, marginBottom:0}}/></div>}
           <div style={{display:'flex', gap:8, justifyContent:'flex-end'}}>
@@ -230,10 +235,11 @@ function Overview({ notes, schedules, projects, schCats, noteCats, addNote, addS
 // ===== 7. 笔记页(D10 沿用)=====
 function Notes({ notes, noteCats, addNote, updateNote, delNote }){
   const [showForm,setShowForm]=useState(false),[editId,setEditId]=useState(null),[content,setContent]=useState('')
-  const [cat,setCat]=useState('idea'),[sub,setSub]=useState('赚钱')
+  const nInit=firstEnabled(noteCats)
+  const [cat,setCat]=useState(nInit?nInit.id:''),[sub,setSub]=useState(firstSub(nInit))
   const [fCat,setFCat]=useState('all'),[fSub,setFSub]=useState('all'),[fTime,setFTime]=useState('all')
-  function pickCat(id){ setCat(id); setSub(subNames(catOf(noteCats,id))[0]||'') }
-  function openNew(){ setEditId(null); setContent(''); setCat('idea'); setSub('赚钱'); setShowForm(true) }
+  function pickCat(id){ setCat(id); setSub(firstSub(catOf(noteCats,id))) }
+  function openNew(){ setEditId(null); setContent(''); const c=firstEnabled(noteCats); setCat(c?c.id:''); setSub(firstSub(c)); setShowForm(true) }
   function openEdit(n){ setEditId(n.id); setContent(n.title+(n.content?'\n'+n.content:'')); setCat(n.cat); setSub(n.sub); setShowForm(true) }
   function submit(){
     if(!content.trim()){alert('先写点内容');return}
@@ -267,8 +273,8 @@ function Notes({ notes, noteCats, addNote, updateNote, delNote }){
       <div style={S.modal} onClick={e=>e.stopPropagation()}>
         <div style={{fontWeight:600,marginBottom:10}}>{editId?'编辑笔记':'新建笔记'}</div>
         <textarea value={content} onChange={e=>setContent(e.target.value)} placeholder="想到什么就写什么（第一行会自动当标题）" rows={4} style={S.input}/>
-        <div style={{display:'flex',gap:8,margin:'8px 0'}}><select value={cat} onChange={e=>pickCat(e.target.value)} style={{...S.input,marginBottom:0}}>{noteCats.filter(c=>c.enabled).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
-          <select value={sub} onChange={e=>setSub(e.target.value)} style={{...S.input,marginBottom:0}}>{subNames(catOf(noteCats,cat)).map(x=><option key={x} value={x}>{x}</option>)}</select></div>
+        <div style={{display:'flex',gap:8,margin:'8px 0'}}><select value={cat} onChange={e=>pickCat(e.target.value)} style={{...S.input,marginBottom:0}}>{catChoices(noteCats,cat).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
+          <select value={sub} onChange={e=>setSub(e.target.value)} style={{...S.input,marginBottom:0}}>{withCurrent(subNames(catOf(noteCats,cat)),sub).map(x=><option key={x} value={x}>{x}</option>)}</select></div>
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}><button onClick={()=>setShowForm(false)} style={{...S.tag,color:'#4a5568'}}>取消</button><button onClick={submit} style={S.btnPrimary}>保存</button></div>
       </div></div>}
     {list.length===0&&<div style={S.card}>还没有符合条件的笔记</div>}
@@ -279,15 +285,16 @@ function Notes({ notes, noteCats, addNote, updateNote, delNote }){
 
 // ===== 8. 日程页(D10 沿用)=====
 function Schedule({ schedules, schCats, addSch, updateSch, toggleSch }){
-  const [showForm,setShowForm]=useState(false),[editId,setEditId]=useState(null),[title,setTitle]=useState(''),[cat,setCat]=useState('work'),[sub,setSub]=useState('会议')
+  const sInit=firstEnabled(schCats)
+  const [showForm,setShowForm]=useState(false),[editId,setEditId]=useState(null),[title,setTitle]=useState(''),[cat,setCat]=useState(sInit?sInit.id:''),[sub,setSub]=useState(firstSub(sInit))
   const [date,setDate]=useState(TODAY),[time,setTime]=useState('09:00')
   const [fCat,setFCat]=useState('all'),[fSub,setFSub]=useState('all'),[range,setRange]=useState('all'),[status,setStatus]=useState('all')
   const [selDay,setSelDay]=useState(TODAY),[calMonth,setCalMonth]=useState(TODAY.slice(0,7))
-  function pickCat(id){setCat(id);setSub(subNames(catOf(schCats,id))[0]||'')}
+  function pickCat(id){setCat(id);setSub(firstSub(catOf(schCats,id)))}
   function shiftMonth(n){ const [y,m]=calMonth.split('-').map(Number),d=new Date(y,m-1+n,1); setCalMonth(d.getFullYear()+'-'+pad(d.getMonth()+1)) }
   function calCells(){ const [y,m]=calMonth.split('-').map(Number),lead=new Date(y,m-1,1).getDay(),days=new Date(y,m,0).getDate(),cells=[]; for(let i=0;i<lead;i++)cells.push(null); for(let d=1;d<=days;d++)cells.push(y+'-'+pad(m)+'-'+pad(d)); return cells }
   function dayCount(ds){ const l=schedules.filter(s=>s.plan.slice(0,10)===ds); return {done:l.filter(s=>s.done).length, todo:l.filter(s=>!s.done).length} }
-  function openNew(){ setEditId(null); setTitle(''); setCat('work'); setSub('会议'); setDate(TODAY); setTime('09:00'); setShowForm(true) }
+  function openNew(){ setEditId(null); setTitle(''); const c=firstEnabled(schCats); setCat(c?c.id:''); setSub(firstSub(c)); setDate(TODAY); setTime('09:00'); setShowForm(true) }
   function openEdit(s){ setEditId(s.id); setTitle(s.title); setCat(s.cat); setSub(s.sub); setDate(s.plan.slice(0,10)); setTime(s.plan.slice(11,16)); setShowForm(true) }
   function submit(){
     if(!title.trim()){alert('先写待办');return}
@@ -310,8 +317,8 @@ function Schedule({ schedules, schCats, addSch, updateSch, toggleSch }){
       <div style={S.modal} onClick={e=>e.stopPropagation()}>
         <div style={{fontWeight:600,marginBottom:10}}>{editId?'编辑日程':'新建日程'}</div>
         <input value={title} onChange={e=>setTitle(e.target.value)} placeholder="待办事项" style={S.input}/>
-        <div style={{display:'flex',gap:8}}><select value={cat} onChange={e=>pickCat(e.target.value)} style={{...S.input,marginBottom:0}}>{schCats.filter(c=>c.enabled).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
-          <select value={sub} onChange={e=>setSub(e.target.value)} style={{...S.input,marginBottom:0}}>{subNames(catOf(schCats,cat)).map(x=><option key={x} value={x}>{x}</option>)}</select></div>
+        <div style={{display:'flex',gap:8}}><select value={cat} onChange={e=>pickCat(e.target.value)} style={{...S.input,marginBottom:0}}>{catChoices(schCats,cat).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
+          <select value={sub} onChange={e=>setSub(e.target.value)} style={{...S.input,marginBottom:0}}>{withCurrent(subNames(catOf(schCats,cat)),sub).map(x=><option key={x} value={x}>{x}</option>)}</select></div>
         <div style={{display:'flex',gap:8,marginTop:8}}><input type="date" value={date} onChange={e=>setDate(e.target.value)} style={{...S.input,marginBottom:0,flex:1}}/><input type="time" value={time} onChange={e=>setTime(e.target.value)} style={{...S.input,marginBottom:0,flex:1}}/></div>
         <div style={{display:'flex',gap:8,justifyContent:'flex-end',marginTop:12}}><button onClick={()=>setShowForm(false)} style={{...S.tag,color:'#4a5568'}}>取消</button><button onClick={submit} style={S.btnPrimary}>保存</button></div>
       </div></div>}
@@ -448,12 +455,103 @@ function SearchAll({ notes, schedules, noteCats, schCats, toggleSch, goBack }){
   </div>
 }
 
-// ===== 10. 我的(D10 沿用,占位简化)=====
-function Mine({ schCats, noteCats }){
-  return <div style={S.page}><h2>我的</h2><div style={S.card}><div style={{fontWeight:600,marginBottom:6}}>分类概览（D10 可编辑）</div>
-    <div style={{fontSize:13}}>日程：{schCats.filter(c=>c.enabled).map(c=>c.name).join(' / ')}</div>
-    <div style={{fontSize:13}}>笔记：{noteCats.filter(c=>c.enabled).map(c=>c.name).join(' / ')}</div></div>
-    <div style={S.card}><div style={{fontWeight:600,marginBottom:6}}>数据备份</div><div style={{fontSize:12,color:'#888'}}>点概览页右上"↓ 导出备份"可下载 JSON，恢复方法见 README（D14 写）。</div></div></div>
+// ===== 10. 我的：分类设置（改名/换色/启停/增删大类与子类）+ 备份说明 =====
+function CatSettings({ kind, cats, onSave }){
+  const label=kind==='note'?'笔记':'日程'
+  const [draft,setDraft]=useState(()=>JSON.parse(JSON.stringify(cats)))
+  const [sel,setSel]=useState(cats[0]?cats[0].id:'')
+  const [newCat,setNewCat]=useState(''),[newSub,setNewSub]=useState('')
+  function patchCat(id,patch){ setDraft(draft.map(c=>c.id===id?{...c,...patch}:c)) }
+  function patchSub(cid,sid,patch){ setDraft(draft.map(c=>c.id===cid?{...c,subs:c.subs.map(s=>s.id===sid?{...s,...patch}:s)}:c)) }
+  function delCat(id){
+    const c=catOf(draft,id)
+    if(!confirm('删除大类「'+(c?c.name:'')+'」？已记在该大类下的条目会显示为「未分类」。')) return
+    const next=draft.filter(c=>c.id!==id); setDraft(next)
+    if(sel===id) setSel(next[0]?next[0].id:'')
+  }
+  function delSub(cid,sid){
+    const c=catOf(draft,cid), s=c?c.subs.find(x=>x.id===sid):null
+    if(!confirm('删除子类「'+(s?s.name:'')+'」？已记在该子类下的条目仍保留，但筛选中不再出现。')) return
+    setDraft(draft.map(c=>c.id===cid?{...c,subs:c.subs.filter(s=>s.id!==sid)}:c))
+  }
+  function addCat(){
+    const name=newCat.trim(); if(!name){ alert('先输入新大类名'); return }
+    const id='c'+Date.now()+Math.random().toString(36).slice(2,5)
+    setDraft([...draft,{id,name,color:COLORS[draft.length%COLORS.length],enabled:true,subs:[]}])
+    setSel(id); setNewCat('')
+  }
+  function addSub(cid){
+    const name=newSub.trim(); if(!name){ alert('先输入新子类名'); return }
+    const c=catOf(draft,cid)
+    if(c&&c.subs.some(s=>s.name.trim()===name)){ alert('这个子类名已存在'); return }
+    const id='s'+Date.now()+Math.random().toString(36).slice(2,5)
+    setDraft(draft.map(c=>c.id===cid?{...c,subs:[...c.subs,{id,name,enabled:true}]}:c))
+    setNewSub('')
+  }
+  function save(){
+    const clean=draft.map(c=>({...c,name:c.name.trim(),subs:c.subs.map(s=>({...s,name:s.name.trim()}))}))
+    for(const c of clean){
+      if(!c.name){ alert('大类名不能为空'); return }
+      const names=c.subs.map(s=>s.name)
+      if(names.some(x=>!x)){ alert('子类名不能为空'); return }
+      if(new Set(names).size!==names.length){ alert('「'+c.name+'」下有重名的子类，请改一下'); return }
+    }
+    if(!clean.some(c=>c.enabled)){ alert('至少保留一个启用的大类'); return }
+    // 找出被改名的子类：按 id 对上旧名字，保存时同步改已有条目（条目里存的是子类名）
+    const oldNames={}; cats.forEach(c=>c.subs.forEach(s=>{ oldNames[c.id+'/'+s.id]=s.name }))
+    const renames=[]
+    clean.forEach(c=>c.subs.forEach(s=>{ const k=c.id+'/'+s.id, old=oldNames[k]; if(old!==undefined&&old!==s.name) renames.push({catId:c.id,oldName:old,newName:s.name}) }))
+    onSave(clean, renames)
+    alert(label+'分类已保存')
+  }
+  const cur=catOf(draft,sel)
+  return <div style={S.card}>
+    <div style={{fontWeight:600, marginBottom:4}}>{label}分类</div>
+    <div style={{fontSize:12, color:'#888', marginBottom:8}}>点大类切换；改名、换色、启停、增删都在这里改，最后点「保存{label}分类」生效</div>
+    <div style={{display:'flex', gap:6, flexWrap:'wrap', marginBottom:10}}>
+      {draft.map(c=><button key={c.id} onClick={()=>setSel(c.id)} style={{...(sel===c.id?{...S.tagOn, borderColor:c.color}:S.tag), opacity:c.enabled?1:.5}}>
+        <span style={{display:'inline-block', width:8, height:8, borderRadius:'50%', background:c.color, marginRight:5}}/>{c.name||'（未命名）'}</button>)}
+      {draft.length===0&&<div style={{fontSize:12, color:'#888'}}>还没有大类，在下面新加一个</div>}
+    </div>
+    {cur&&<div style={{background:'#f6f8fb', borderRadius:10, padding:12, marginBottom:10}}>
+      <div style={{display:'flex', gap:8, alignItems:'center', marginBottom:8}}>
+        <input value={cur.name} onChange={e=>patchCat(cur.id,{name:e.target.value})} placeholder="大类名" style={{...S.input, flex:1, minWidth:0, marginBottom:0}}/>
+        <button onClick={()=>delCat(cur.id)} style={S.btnDel}>删大类</button>
+      </div>
+      <div style={{display:'flex', gap:6, marginBottom:8, alignItems:'center'}}>
+        <span style={{fontSize:12, color:'#888'}}>颜色</span>
+        {COLORS.map(col=><button key={col} onClick={()=>patchCat(cur.id,{color:col})} title={col} style={{width:28, height:28, borderRadius:'50%', border:cur.color===col?'3px solid #1f2329':'1px solid #d1d5db', background:col, cursor:'pointer', padding:0}}/>)}
+      </div>
+      <label style={{fontSize:13, display:'flex', gap:6, alignItems:'center', marginBottom:10}}>
+        <input type="checkbox" checked={cur.enabled} onChange={e=>patchCat(cur.id,{enabled:e.target.checked})}/>启用这个大类（关闭后筛选/新建里不出现）
+      </label>
+      <div style={{fontSize:12, color:'#888', marginBottom:6}}>子类</div>
+      {cur.subs.map(s=><div key={s.id} style={{display:'flex', gap:6, alignItems:'center', marginBottom:6}}>
+        <input value={s.name} onChange={e=>patchSub(cur.id,s.id,{name:e.target.value})} style={{...S.input, flex:1, minWidth:0, marginBottom:0}}/>
+        <label style={{fontSize:12, display:'flex', gap:4, alignItems:'center', whiteSpace:'nowrap'}}><input type="checkbox" checked={s.enabled} onChange={e=>patchSub(cur.id,s.id,{enabled:e.target.checked})}/>启用</label>
+        <button onClick={()=>delSub(cur.id,s.id)} style={S.btnDel}>删</button>
+      </div>)}
+      {cur.subs.length===0&&<div style={{fontSize:12, color:'#888', marginBottom:6}}>还没有子类</div>}
+      <div style={{display:'flex', gap:8, marginTop:6}}>
+        <input value={newSub} onChange={e=>setNewSub(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')addSub(cur.id)}} placeholder="新子类名" style={{...S.input, flex:1, minWidth:0, marginBottom:0}}/>
+        <button onClick={()=>addSub(cur.id)} style={S.btnMini}>＋子类</button>
+      </div>
+    </div>}
+    <div style={{display:'flex', gap:8, marginBottom:10}}>
+      <input value={newCat} onChange={e=>setNewCat(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')addCat()}} placeholder="新大类名" style={{...S.input, flex:1, minWidth:0, marginBottom:0}}/>
+      <button onClick={addCat} style={S.btnMini}>＋大类</button>
+    </div>
+    <button onClick={save} style={{...S.btnPrimary, width:'100%'}}>保存{label}分类</button>
+  </div>
+}
+
+function Mine({ schCats, noteCats, saveCats }){
+  return <div style={S.page}><h2>我的</h2>
+    <CatSettings kind="sch" cats={schCats} onSave={(next,renames)=>saveCats('sch',next,renames)}/>
+    <CatSettings kind="note" cats={noteCats} onSave={(next,renames)=>saveCats('note',next,renames)}/>
+    <div style={S.card}><div style={{fontWeight:600, marginBottom:6}}>数据备份</div>
+      <div style={{fontSize:12, color:'#888'}}>点概览页右上「↓ 导出备份」可下载 JSON，恢复方法见 README。</div></div>
+  </div>
 }
 
 // ===== 11. 页面登记表 =====
@@ -491,7 +589,8 @@ useEffect(() => {
   function toggleStep(pid,sid){const next=projects.map(p=>p.id!==pid?p:{...p,steps:p.steps.map(x=>x.id===sid?{...x,done:!x.done}:x)});setProjects(next);save(K_PRJ,next)}
   function updateStep(pid,sid,patch){const next=projects.map(p=>p.id!==pid?p:{...p,steps:p.steps.map(x=>x.id===sid?{...x,...patch}:x)});setProjects(next);save(K_PRJ,next)}
   function planStep(pid,sid,date){const prj=projects.find(p=>p.id===pid),st=prj.steps.find(x=>x.id===sid),plan=(date||TODAY)+'T09:00',schId=String(Date.now())
-    addSch({id:schId,title:st.title,plan,done:false,doneAt:null,cat:'work',sub:'任务',fromProject:prj.title})
+    const c=firstEnabled(schCats)
+    addSch({id:schId,title:st.title,plan,done:false,doneAt:null,cat:c?c.id:'',sub:firstSub(c),fromProject:prj.title})
     const next=projects.map(p=>p.id!==pid?p:{...p,steps:p.steps.map(x=>x.id===sid?{...x,plan,schId}:x)});setProjects(next);save(K_PRJ,next)}
   // 改步骤(标题/排期):同时更新步骤和它关联的那条日程,保证项目与日程一致
   function editStep(pid,sid,patch){
@@ -504,6 +603,16 @@ useEffect(() => {
       if(patch.title!==undefined)sp.title=patch.title
       if(patch.plan!==undefined)sp.plan=patch.plan
       if(linked&&Object.keys(sp).length)updateSch(linked.id,sp)
+    }
+  }
+  // 分类设置：保存大类/子类配置；子类改名时把已有条目里的 sub 一起更新
+  function saveCats(kind,next,renames){
+    if(kind==='note'){
+      setNoteCats(next); save(K_NCAT,next)
+      if(renames.length){ const nx=notes.map(n=>{const r=renames.find(x=>x.catId===n.cat&&x.oldName===n.sub); return r?{...n,sub:r.newName}:n}); setNotes(nx); save(K_NOTE,nx) }
+    } else {
+      setSchCats(next); save(K_SCAT,next)
+      if(renames.length){ const nx=schedules.map(s=>{const r=renames.find(x=>x.catId===s.cat&&x.oldName===s.sub); return r?{...s,sub:r.newName}:s}); setSchedules(nx); save(K_SCH,nx) }
     }
   }
   // 导出 JSON 备份:把五份数据打包成一个文件下载
@@ -521,7 +630,7 @@ useEffect(() => {
       addNote={addNote} updateNote={updateNote} delNote={delNote}
       addSch={addSch} updateSch={updateSch} toggleSch={toggleSch}
       addPrj={addPrj} updatePrj={updatePrj} planStep={planStep} editStep={editStep} toggleStep={toggleStep}
-      exportJSON={exportJSON} goSearch={()=>setCur('search')} goBack={()=>setCur('overview')}/>
+      exportJSON={exportJSON} saveCats={saveCats} goSearch={()=>setCur('search')} goBack={()=>setCur('overview')}/>
   </div><nav style={S.nav}>{PAGES.filter(p=>p.id!=='search').map(p=><button key={p.id} onClick={()=>setCur(p.id)} style={{...S.tab,color:cur===p.id?'#3b6fe0':'#888'}}>{p.name}</button>)}</nav></div>
 }
 
