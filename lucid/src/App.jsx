@@ -1,10 +1,13 @@
 import { useState, useEffect, useContext, createContext, useMemo, useRef } from 'react'
+import CloudPanel, { CloudAccountCard } from './CloudPanel'
+import { schedulePush, autoSync } from './cloud'
+
 
 // ===== 0. 五把钥匙 + D6 三招（存前 stringify、取后 parse、取不到兜底）=====
 const K_NOTE='myapp-notes-v1', K_SCH='myapp-schedules-v1', K_PRJ='myapp-projects-v1'
 const K_SCAT='myapp-schcats-v1', K_NCAT='myapp-notecats-v1'
 function load(key, def){ try { const v=JSON.parse(localStorage.getItem(key)||'null'); return v===null?def:v } catch(e){ return def } }
-function save(key, list){ localStorage.setItem(key, JSON.stringify(list)) }
+function save(key, list){ localStorage.setItem(key, JSON.stringify(list)); schedulePush() }
 
 // ===== 1. 默认分类（D10 沿用）=====
 const COLORS=['#3b6fe0','#16a34a','#d97706','#8b5cf6','#e24b4a']
@@ -816,6 +819,11 @@ function Mine({ schCats, noteCats, saveCats, notes, schedules, projects, exportJ
       <CatSettings kind={kind} cats={kind==='sch'?schCats:noteCats} notes={notes} schedules={schedules} projects={projects} onSave={(next,renames)=>saveCats(kind,next,renames)}/>
     </div>
   }
+    if(view==='cloud'){
+    return <div style={S.page}>{header('账号与云同步')}
+      <CloudPanel dlg={dlg}/>
+    </div>
+  }
   if(view==='backup'){
     return <div style={S.page}>{header('数据备份')}
       <div style={S.card}>
@@ -826,14 +834,8 @@ function Mine({ schCats, noteCats, saveCats, notes, schedules, projects, exportJ
   }
   return <div style={S.page}>
     <h2 style={{...S.pageTitle, marginBottom:14}}>我的</h2>
-    <button type="button" onClick={todo} style={{...S.card, display:'flex', alignItems:'center', gap:12, width:'100%', textAlign:'left', cursor:'pointer', fontFamily:'inherit'}}>
-      <span style={{width:44, height:44, borderRadius:'50%', background:'#e8effc', color:'#3b6fe0', display:'flex', alignItems:'center', justifyContent:'center', fontSize:17, fontWeight:600, flex:'none'}}>我</span>
-      <span style={{flex:1, minWidth:0}}>
-        <span style={{display:'block', fontSize:16, fontWeight:600, color:'#1f2329'}}>未登录</span>
-        <span style={{display:'block', fontSize:12, color:'#98a2b3', marginTop:2}}>账号、登录与云同步（待开发）</span>
-      </span>
-      <span style={{color:'#c3c9d4', fontSize:20, lineHeight:1}}>›</span>
-    </button>
+    <CloudAccountCard onClick={()=>setView('cloud')}/>
+
     <div style={{fontSize:12, color:'#98a2b3', padding:'0 4px 6px'}}>分类</div>
     <div style={{...S.card, padding:0, marginBottom:16, overflow:'hidden'}}>
       <SetRow icon="日" tint="#e8effc" color="#3b6fe0" label="日程分类" sub={catSummary(schCats)} onClick={()=>setView('sch')}/>
@@ -841,8 +843,7 @@ function Mine({ schCats, noteCats, saveCats, notes, schedules, projects, exportJ
     </div>
     <div style={{fontSize:12, color:'#98a2b3', padding:'0 4px 6px'}}>账号与数据</div>
     <div style={{...S.card, padding:0, marginBottom:16, overflow:'hidden'}}>
-      <SetRow icon="账" tint="#e9f8ee" color="#16a34a" label="账号与登录" sub="登录后可跨设备使用（待开发）" onClick={todo}/>
-      <SetRow icon="云" tint="#eef0ff" color="#6366f1" label="云端同步" sub="自动同步笔记、日程与项目（待开发）" onClick={todo}/>
+           <SetRow icon="云" tint="#eef0ff" color="#6366f1" label="账号与云同步" sub="登录后多设备共用一份数据" onClick={()=>setView('cloud')}/>
       <SetRow icon="备" tint="#f3e8ff" color="#8b5cf6" label="数据备份" sub="导出 JSON 备份与恢复说明" onClick={()=>setView('backup')} last/>
     </div>
     <div style={{fontSize:12, color:'#98a2b3', padding:'0 4px 6px'}}>通用</div>
@@ -879,6 +880,14 @@ useEffect(() => {
   document.addEventListener('focusin', onFocus)
   return () => document.removeEventListener('focusin', onFocus)
 }, [])
+  // 云同步：启动 / 切回页面时拉取云端（别的设备改过会自动刷新）
+  useEffect(() => {
+    const sync = () => autoSync().then(r => { if (r && r.action === 'reload') location.reload() })
+    sync()
+    const onVis = () => { if (document.visibilityState === 'visible') sync() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
   function addNote(n){const next=[n,...notes];setNotes(next);save(K_NOTE,next)}
   function updateNote(id,patch){const next=notes.map(n=>n.id===id?{...n,...patch}:n);setNotes(next);save(K_NOTE,next)}
   async function delNote(id){const t=notes.find(n=>n.id===id); if(!await dlg.confirm('删除笔记「'+(t?t.title:'')+'」？删除后无法恢复。',{title:'删除笔记',okText:'删除'})) return; const next=notes.filter(n=>n.id!==id);setNotes(next);save(K_NOTE,next)}
