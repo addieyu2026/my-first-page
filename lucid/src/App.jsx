@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 // ===== 0. 五把钥匙 + D6 三招（存前 stringify、取后 parse、取不到兜底）=====
 const K_NOTE='myapp-notes-v1', K_SCH='myapp-schedules-v1', K_PRJ='myapp-projects-v1'
@@ -470,6 +470,16 @@ export default function App(){
   const [notes,setNotes]=useState(()=>load(K_NOTE,[]))
   const [schedules,setSchedules]=useState(()=>load(K_SCH,[]))
   const [projects,setProjects]=useState(()=>load(K_PRJ,[]))
+  // 整段贴在「function addNote(n){」这一行的上面
+useEffect(() => {
+  function onFocus(e) {
+    const el = e.target
+    if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return
+    setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 250)
+  }
+  document.addEventListener('focusin', onFocus)
+  return () => document.removeEventListener('focusin', onFocus)
+}, [])
   function addNote(n){const next=[n,...notes];setNotes(next);save(K_NOTE,next)}
   function updateNote(id,patch){const next=notes.map(n=>n.id===id?{...n,...patch}:n);setNotes(next);save(K_NOTE,next)}
   function delNote(id){const next=notes.filter(n=>n.id!==id);setNotes(next);save(K_NOTE,next)}
@@ -517,27 +527,31 @@ export default function App(){
 
 // ===== 13. 样式 =====
 const S={
-  app:{maxWidth:480,margin:'0 auto',minHeight:'100vh',background:'#f7f8fa'},content:{padding:'16px 16px 80px'},
-  nav:{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:480,display:'flex',background:'#fff',borderTop:'1px solid #e5e7eb'},
-  tab:{flex:1,padding:'12px 0',border:0,background:'none',fontSize:13,cursor:'pointer'},page:{},
-  card:{background:'#fff',borderRadius:12,padding:16,marginBottom:12,border:'1px solid #e5e7eb'},
-  muted:{color:'#888',fontSize:13,padding:'8px 0'},kpiRow:{display:'flex',gap:8,marginBottom:12},
-  kpi:{flex:1,background:'#fff',borderRadius:12,padding:14,textAlign:'center',border:'1px solid #e5e7eb'},
-  kpiNum:{display:'block',fontSize:20,color:'#3b6fe0'},kpiLabel:{display:'block',fontSize:11,color:'#888',marginTop:4},
-  input:{width:'100%',padding:'9px 10px',marginBottom:8,border:'1px solid #d1d5db',borderRadius:8,fontSize:14,boxSizing:'border-box',fontFamily:'inherit'},
-  sel:{padding:'7px 8px',border:'1px solid #d1d5db',borderRadius:8,fontSize:12,background:'#fff',fontFamily:'inherit'},
-  tag:{background:'#eef1f6',border:'1px solid #e5e7eb',borderRadius:16,padding:'4px 12px',fontSize:12,cursor:'pointer',color:'#4a5568'},
-  tagOn:{background:'#e8effc',border:'1px solid #3b6fe0',borderRadius:16,padding:'4px 12px',fontSize:12,cursor:'pointer',color:'#3b6fe0',fontWeight:600},
-  btnPrimary:{background:'#3b6fe0',color:'#fff',border:0,borderRadius:8,padding:'9px 14px',fontSize:13,cursor:'pointer'},
-  btnDel:{background:'none',border:0,color:'#e24b4a',cursor:'pointer',fontSize:13},
-  btnMini:{background:'#eef1f6',border:0,borderRadius:6,padding:'5px 10px',fontSize:12,cursor:'pointer',color:'#3b6fe0'},
-  btnIcon:{border:0,background:'#eef1f6',cursor:'pointer',fontSize:14,lineHeight:1,padding:'5px 7px',borderRadius:6,color:'#3b6fe0'},
-  btnGhost:{background:'none',border:0,fontSize:18,cursor:'pointer',color:'#888',padding:'0 4px'},
-  carryTag:{background:'#fdeaea',color:'#c02a2a',fontSize:10,padding:'1px 5px',borderRadius:4,marginLeft:6},
+  app:{maxWidth:480,margin:'0 auto',minHeight:'100vh',background:'#f7f8fa'},
+  content:{padding:'16px 16px 96px'},
+  nav:{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:480,display:'flex',background:'#fff',borderTop:'1px solid #e5e7eb',paddingBottom:'env(safe-area-inset-bottom)',boxShadow:'0 -2px 10px rgba(0,0,0,.05)'},
+  tab:{flex:1,minHeight:48,padding:'14px 0',border:0,background:'none',fontSize:13,cursor:'pointer'},
+  page:{},
+  card:{background:'#fff',borderRadius:14,padding:16,marginBottom:12,border:'1px solid #e5e7eb'},
+  muted:{color:'#888',fontSize:13,padding:'8px 0'},
+  kpiRow:{display:'flex',gap:8,marginBottom:12},
+  kpi:{flex:1,background:'#fff',borderRadius:14,padding:14,textAlign:'center',border:'1px solid #e5e7eb'},
+  kpiNum:{display:'block',fontSize:22,color:'#3b6fe0'},
+  kpiLabel:{display:'block',fontSize:12,color:'#888',marginTop:4},
+  input:{width:'100%',minHeight:44,padding:'10px 12px',marginBottom:8,border:'1px solid #d1d5db',borderRadius:10,fontSize:15,boxSizing:'border-box',fontFamily:'inherit'},
+  sel:{minHeight:44,padding:'0 10px',border:'1px solid #d1d5db',borderRadius:10,fontSize:14,background:'#fff',fontFamily:'inherit'},
+  tag:{background:'#eef1f6',border:'1px solid #e5e7eb',borderRadius:20,padding:'0 14px',minHeight:40,display:'inline-flex',alignItems:'center',fontSize:13,cursor:'pointer',color:'#4a5568'},
+  tagOn:{background:'#e8effc',border:'1px solid #3b6fe0',borderRadius:20,padding:'0 14px',minHeight:40,display:'inline-flex',alignItems:'center',fontSize:13,cursor:'pointer',color:'#3b6fe0',fontWeight:600},
+  btnPrimary:{background:'#3b6fe0',color:'#fff',border:0,borderRadius:10,padding:'0 16px',minHeight:44,fontSize:15,fontWeight:600,cursor:'pointer'},
+  btnDel:{background:'none',border:0,color:'#e24b4a',cursor:'pointer',fontSize:14,minWidth:44,minHeight:44},
+  btnMini:{background:'#eef1f6',border:0,borderRadius:8,padding:'0 12px',minHeight:40,fontSize:13,cursor:'pointer',color:'#3b6fe0'},
+  btnIcon:{border:0,background:'#eef1f6',cursor:'pointer',fontSize:16,lineHeight:1,minWidth:44,minHeight:44,borderRadius:10,color:'#3b6fe0'},
+  btnGhost:{background:'none',border:0,fontSize:18,cursor:'pointer',color:'#888',minWidth:44,minHeight:44,padding:0},
+  carryTag:{background:'#fdeaea',color:'#c02a2a',fontSize:11,padding:'2px 6px',borderRadius:4,marginLeft:6},
   bar:{height:8,background:'#eef1f6',borderRadius:8,overflow:'hidden'},
-  calCell:{minHeight:40,textAlign:'center',borderRadius:8,paddingTop:3,cursor:'pointer',boxSizing:'border-box'},
-  mask:{position:'fixed',inset:0,background:'rgba(0,0,0,.35)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:50,padding:20},
-  modal:{background:'#fff',borderRadius:14,padding:18,width:'100%',maxWidth:360},
-  bigTab:{flex:1,padding:'12px 4px',border:'2px solid #e5e7eb',borderRadius:10,background:'#fff',fontSize:15,cursor:'pointer',color:'#4a5568'},
-  bigTabOn:{flex:1,padding:'12px 4px',border:'2px solid #3b6fe0',borderRadius:10,background:'#e8effc',fontSize:15,cursor:'pointer',color:'#3b6fe0',fontWeight:600}
+  calCell:{minHeight:46,textAlign:'center',borderRadius:8,paddingTop:4,cursor:'pointer',boxSizing:'border-box'},
+  mask:{position:'fixed',inset:0,background:'rgba(0,0,0,.35)',display:'flex',alignItems:'flex-start',justifyContent:'center',zIndex:50,padding:'8vh 20px 24px',overflowY:'auto'},
+  modal:{background:'#fff',borderRadius:16,padding:20,width:'100%',maxWidth:360,maxHeight:'74vh',overflowY:'auto',overscrollBehavior:'contain',boxShadow:'0 10px 30px rgba(0,0,0,.15)'},
+  bigTab:{flex:1,minHeight:52,padding:'12px 4px',border:'2px solid #e5e7eb',borderRadius:12,background:'#fff',fontSize:15,cursor:'pointer',color:'#4a5568'},
+  bigTabOn:{flex:1,minHeight:52,padding:'12px 4px',border:'2px solid #3b6fe0',borderRadius:12,background:'#e8effc',fontSize:15,cursor:'pointer',color:'#3b6fe0',fontWeight:600}
 }
