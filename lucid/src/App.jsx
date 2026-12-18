@@ -1027,7 +1027,7 @@ export default function App(){ return <DialogProvider><AppInner/></DialogProvide
 
 // ===== 13. 样式 =====
 const S={
-  app:{maxWidth:480,margin:'0 auto',minHeight:'100vh',background:'#f7f8fa'},
+  app:{maxWidth:480,margin:'0 auto',minHeight:'100vh',background:'#f7f8fa',paddingTop:'env(safe-area-inset-top)'},
   content:{padding:'16px 16px 96px'},
   nav:{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:480,display:'flex',gap:4,background:'#fff',borderTop:'1px solid #e5e7eb',padding:'6px 8px calc(6px + env(safe-area-inset-bottom))',boxShadow:'0 -2px 10px rgba(0,0,0,.05)'},
   tab:{flex:1,minHeight:46,padding:'11px 0',border:0,background:'none',fontSize:15,fontWeight:500,color:'#7b8494',cursor:'pointer',borderRadius:12},
